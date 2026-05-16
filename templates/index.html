@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Airline Sentiment Classification</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        
+        .container {
+            background-color: white;
+            padding: 40px;
+            border-radius: 12px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+            max-width: 700px;
+            width: 100%;
+        }
+        
+        h1 {
+            color: #333;
+            text-align: center;
+            margin-bottom: 10px;
+            font-size: 28px;
+        }
+        
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 14px;
+        }
+        
+        .form-group {
+            margin-bottom: 20px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #555;
+            font-weight: 600;
+        }
+        
+        textarea {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 6px;
+            font-size: 14px;
+            resize: vertical;
+            min-height: 120px;
+            font-family: Arial, sans-serif;
+            transition: border-color 0.3s;
+        }
+        
+        textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 12px 30px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 600;
+            width: 100%;
+            transition: transform 0.2s;
+        }
+        
+        button:hover {
+            transform: translateY(-2px);
+        }
+        
+        button:active {
+            transform: translateY(0);
+        }
+        
+        #result {
+            margin-top: 30px;
+            padding: 20px;
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            border-left: 5px solid #667eea;
+            border-radius: 6px;
+            display: none;
+        }
+        
+        .sentiment-badge {
+            display: inline-block;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-weight: 600;
+            margin-bottom: 10px;
+            font-size: 16px;
+        }
+        
+        .positive {
+            background-color: #4CAF50;
+            color: white;
+        }
+        
+        .negative {
+            background-color: #F44336;
+            color: white;
+        }
+        
+        .neutral {
+            background-color: #FF9800;
+            color: white;
+        }
+        
+        .confidence {
+            color: #666;
+            margin-top: 10px;
+            font-size: 14px;
+        }
+        
+        .scores {
+            margin-top: 15px;
+            font-size: 13px;
+            background: white;
+            padding: 12px;
+            border-radius: 4px;
+        }
+        
+        .score-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 4px 0;
+        }
+        
+        .score-bar {
+            background: #ddd;
+            height: 20px;
+            border-radius: 3px;
+            margin-left: 10px;
+            flex: 1;
+            overflow: hidden;
+        }
+        
+        .score-fill {
+            height: 100%;
+            background: #667eea;
+            transition: width 0.3s;
+        }
+        
+        .error {
+            background-color: #ffebee;
+            border-left-color: #F44336;
+            color: #c62828;
+        }
+        
+        .loading {
+            display: none;
+            text-align: center;
+            color: #667eea;
+        }
+        
+        .spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 10px;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>✈️ Airline Sentiment Classifier</h1>
+        <p class="subtitle">Analyze customer airline tweets for sentiment</p>
+        
+        <form id="predictionForm">
+            <div class="form-group">
+                <label for="textInput">Enter your tweet text:</label>
+                <textarea id="textInput" placeholder="Example: This flight was amazing! Great service and on time..." required></textarea>
+            </div>
+            <button type="button" onclick="predict()">Analyze Sentiment</button>
+        </form>
+        
+        <div id="loading" class="loading">
+            <div class="spinner"></div>
+            <p>Analyzing sentiment...</p>
+        </div>
+        
+        <div id="result">
+            <div>
+                <strong>Predicted Sentiment:</strong>
+                <span id="sentimentBadge" class="sentiment-badge"></span>
+            </div>
+            <div class="confidence">
+                <strong>Confidence:</strong> <span id="confidenceResult"></span>
+            </div>
+            <div class="scores">
+                <strong>Sentiment Scores:</strong>
+                <div id="scoresResult"></div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        function predict() {
+            const text = document.getElementById('textInput').value;
+            if (!text.trim()) {
+                alert('Please enter some text');
+                return;
+            }
+            
+            document.getElementById('loading').style.display = 'block';
+            document.getElementById('result').style.display = 'none';
+            
+            fetch('/predict', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({text: text})
+            })
+            .then(response => response.json())
+            .then(data => {
+                document.getElementById('loading').style.display = 'none';
+                
+                if (data.success) {
+                    const sentiment = data.sentiment.toLowerCase();
+                    const badge = document.getElementById('sentimentBadge');
+                    badge.textContent = data.sentiment.toUpperCase();
+                    badge.className = 'sentiment-badge ' + sentiment;
+                    
+                    document.getElementById('confidenceResult').textContent = 
+                        (data.confidence * 100).toFixed(2) + '%';
+                    
+                    let scoresHtml = '';
+                    for (const [sentiment, score] of Object.entries(data.scores)) {
+                        const percentage = (score * 100).toFixed(1);
+                        scoresHtml += `
+                            <div class="score-item">
+                                <span>${sentiment.charAt(0).toUpperCase() + sentiment.slice(1)}</span>
+                                <div class="score-bar">
+                                    <div class="score-fill" style="width: ${percentage}%"></div>
+                                </div>
+                                <span>${percentage}%</span>
+                            </div>
+                        `;
+                    }
+                    document.getElementById('scoresResult').innerHTML = scoresHtml;
+                    document.getElementById('result').style.display = 'block';
+                } else {
+                    const result = document.getElementById('result');
+                    result.className = 'error';
+                    result.innerHTML = '<strong>Error:</strong> ' + data.error;
+                    result.style.display = 'block';
+                }
+            })
+            .catch(error => {
+                document.getElementById('loading').style.display = 'none';
+                alert('Error: ' + error);
+            });
+        }
+        
+        // Allow Enter key to submit
+        document.getElementById('textInput').addEventListener('keydown', function(e) {
+            if (e.ctrlKey && e.key === 'Enter') {
+                predict();
+            }
+        });
+    </script>
+</body>
+</html>
